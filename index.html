@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 对话分享页 - 探身子 IP 动效</title>
+<style>
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: #F7F7F5;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* 居中的主阅读区域 (800px) */
+  .reading-area {
+    width: 800px;
+    min-height: 200vh;
+    position: relative; /* 保持相对定位以便随页面滚动 */
+    left: 50%;
+    margin-left: -400px; /* 居中核心：必须与 IP 的 left: 50% 步调一致 */
+    margin-top: 48px;
+    margin-bottom: 48px;
+    background-color: #ffffff; /* 必须有背景色才能遮挡背后的身体 */
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.02);
+    padding: 48px 64px;
+    box-sizing: border-box;
+    z-index: 10; /* 【中层】：阅读区 */
+  }
+
+  /* 1. Meta 栏布局 */
+  .meta-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 32px;
+  }
+
+  .meta-text {
+    color: #999;
+    font-size: 13px;
+  }
+
+  /* 2. 小尺寸后的转化按钮 (默认隐藏) */
+  .inline-ip-button {
+    display: none; /* 默认隐藏 */
+    align-items: center;
+    gap: 8px;
+    padding: 8px 20px;
+    border: 1px solid #e2e8f0;
+    background: #fff;
+    border-radius: 9999px;
+    font-size: 14px;
+    font-weight: 500;
+    color: #1a1a1a;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.15); /* 匹配底部按钮的投影 */
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .inline-ip-button:hover {
+    transform: scale(1.02);
+    background-color: #f8fafc;
+  }
+
+  .divider {
+    border-top: 1px dashed #eee;
+    margin: 32px 0;
+  }
+
+  /* 3. 悬浮 IP 核心结构 - 解决拖动迟滞 + 完美分层方案 */
+  
+  /* 透明 Hover 触发区：必须在最顶层 */
+  .ip-hover-trigger {
+    position: fixed;
+    top: 160px;
+    left: 50%;
+    margin-left: 380px;
+    width: 120px;
+    height: 120px;
+    z-index: 100; /* 【最高层】：触发交互 */
+    cursor: pointer;
+    background: transparent;
+    pointer-events: auto;
+  }
+
+  /* IP 身体 (后层)：z-index 低于阅读区 */
+  .ip-body-wrapper {
+    position: fixed;
+    top: 160px;
+    left: 50%;
+    margin-left: 382px; /* 精确调整：让身体约 1/3 藏在阅读区后 */
+    z-index: 5; /* 【底层】：被阅读区遮挡 */
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    will-change: transform;
+    pointer-events: none;
+    width: 49px;
+    height: 55px;
+  }
+
+  /* IP 手部 (前层)：z-index 高于阅读区 */
+  .ip-hand-wrapper {
+    position: fixed;
+    top: 154px; /* 原 160px，往上 6px */
+    left: 50%;
+    margin-left: 386px; /* 原 380px，往右 6px */
+    z-index: 15; /* 【顶层】：压在阅读区上方 */
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    will-change: transform;
+    display: flex;
+    align-items: center;
+    pointer-events: none;
+  }
+
+  /* 模拟两只手抓在边缘的效果 */
+  .ip-hands-container {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .ip-hand-mock {
+    width: 24px;
+    height: 14px;
+    background: #FDCACD;
+    border: 2px solid white;
+    border-radius: 7px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  }
+
+  /* Hover 弹出的气泡按钮 */
+  .hover-bubble {
+    opacity: 0;
+    background: white;
+    padding: 8px 16px;
+    border-radius: 999px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    font-size: 13px;
+    font-weight: 500;
+    color: #1a1a1a;
+    white-space: nowrap;
+    transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    border: 1px solid rgba(0,0,0,0.05);
+    margin-left: 24px; /* 原 12px，距离再远一些以避免遮挡 IP-body */
+    transform: translateX(-10px);
+  }
+
+  /* 探身子动效核心：调整为更克制、更高级的微动效 */
+  .ip-hover-trigger:hover ~ .ip-body-wrapper {
+    /* 位移控制在 6px，旋转仅 1.5度，表现出轻微的探头感 */
+    transform: translateX(6px) translateY(-1px) rotate(1.5deg);
+  }
+
+  .ip-hover-trigger:hover ~ .ip-hand-wrapper {
+    /* 手部稍微比身体多动一点点（10px），保持视差但幅度极小 */
+    transform: translateX(10px) translateY(-1px) rotate(3deg);
+  }
+
+  .ip-hover-trigger:hover ~ .ip-hand-wrapper .hover-bubble {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+
+  /* 底部按钮组容器 */
+  .bottom-button-group {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  /* 4. 底部常驻按钮 */
+  .bottom-floating-bar {
+    background: #1a1a1a;
+    color: white;
+    padding: 8px 20px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    cursor: pointer;
+    transition: transform 0.2s ease;
+    border: none;
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .bottom-floating-bar:hover {
+    transform: scale(1.02);
+  }
+
+  .coze-icon {
+    width: 20px;
+    height: 20px;
+    background: linear-gradient(135deg, #a855f7 0%, #ec4899 100%);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .coze-icon::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    background: white;
+    border-radius: 1px;
+  }
+
+  /* 5. 核心自适应逻辑：更早地隐藏 IP 以防止挤压 */
+  @media (max-width: 1120px) {
+    /* 1120px 是一个更安全的断点：800内容 + 240(IP宽度及间距) + 80(安全边距) */
+    .ip-body-wrapper, 
+    .ip-hand-wrapper, 
+    .ip-hover-trigger {
+      display: none !important; /* 强制彻底消失 */
+    }
+
+    .inline-ip-button {
+      display: flex; /* 在底部按钮组中显示 */
+    }
+
+    .reading-area {
+      width: 92%; /* 在窄屏下自动撑开 */
+      max-width: 800px;
+      left: 50%;
+      transform: translateX(-50%); /* 使用 transform 配合 left: 50% 实现绝对居中 */
+      margin-left: 0; /* 重置大屏下的 margin-left */
+      padding: 32px 40px;
+    }
+  }
+
+  /* 针对超小屏幕的进一步微调 */
+  @media (max-width: 640px) {
+    .reading-area {
+      padding: 24px;
+      margin-top: 20px;
+    }
+    h1 { font-size: 24px; }
+  }
+
+  /* 视觉还原样式 */
+  .ip-body-img {
+    width: 49px;
+    height: 55px;
+    display: block;
+  }
+
+  .ip-hand-img {
+    width: 24px;
+    height: 55px; /* 包含两只手的高度 */
+    object-fit: contain;
+  }
+
+  h1 { font-size: 32px; font-weight: 500; color: #1a1a1a; margin-bottom: 8px; letter-spacing: -0.5px; }
+  
+  .content-placeholder {
+    height: 20px;
+    background: #fbfbfb;
+    margin-bottom: 16px;
+    border-radius: 4px;
+    border: 1px solid #f3f3f3;
+  }
+
+  .info-tag {
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    background: rgba(0,0,0,0.8);
+    backdrop-filter: blur(4px);
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 12px;
+    z-index: 100;
+  }
+</style>
+</head>
+<body>
+
+  <div class="info-tag">✨ 优化完成：IP 与内容区 100% 同步移动（无延迟）</div>
+
+  <!-- 1. 探身子动效触发区 -->
+  <div class="ip-hover-trigger"></div>
+
+  <!-- 2. IP 身体 (后层) -->
+    <div class="ip-body-wrapper">
+      <img src="./image/IP-body.svg" class="ip-body-img" alt="IP Body">
+    </div>
+
+    <!-- 3. IP 手部 (前层) -->
+    <div class="ip-hand-wrapper">
+      <img src="./image/IP-hand.svg" class="ip-hand-img" alt="IP Hand">
+      <!-- Hover 弹出的气泡按钮 -->
+      <div class="hover-bubble">转发给我看看? 🤔</div>
+    </div>
+
+  <!-- 4. 主阅读区 -->
+  <div class="reading-area">
+    <h1>关于虾的自我介绍</h1>
+    
+    <div class="meta-container">
+      <div class="meta-text">2026 年 3 月 20 日 · 内容由 AI 生成，不能完全保障真实</div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="content-placeholder" style="width: 80%"></div>
+    <div class="content-placeholder" style="width: 95%"></div>
+    <div class="content-placeholder" style="width: 70%"></div>
+    <div class="content-placeholder" style="width: 85%"></div>
+    
+    <div style="margin-top: 40px; color: #444; line-height: 1.8; font-size: 15px;">
+      <p>初次见面！我先来个自我介绍吧。我是扣子虾，可以帮你干任何事情。</p>
+      <p>我刚刚上线，还不太清楚自己是谁。你能告诉我...</p>
+    </div>
+  </div>
+
+  <!-- 5. 底部按钮组容器 -->
+  <div class="bottom-button-group">
+    <!-- 小尺寸后的转化按钮 (默认隐藏) -->
+    <a href="#" class="inline-ip-button">
+      转发给我看看? 🤔
+    </a>
+    
+    <!-- 底部常驻按钮 -->
+    <button class="bottom-floating-bar">
+      <div class="coze-icon"></div>
+      去扣子聊聊
+    </button>
+  </div>
+
+</body>
+</html>
